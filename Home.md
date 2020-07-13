@@ -6,7 +6,36 @@ In this project, I use play by play data from 1999 to 2009 and roster data from 
 
 
 
-**The data & fields of interest**
+***
 
-Roster data set:
-* 
+_The data & fields of interest_
+
+**Roster data set:**
+* Season
+* player first name/last name/display name/suffix
+* player position (specific and grouped)
+* player nfl_id
+* player esb_id
+* player_gsis_id (this is the one used in play-by-play data until 2009)
+* player height & weight
+* player college information
+* player team information (ex: team name, division, conference)
+
+**nflfastR data set**
+* Season
+* passer/rusher/receiver name and id
+* binary flags for things like dropback, rush, pass, receiving TD, rushing TD, etc
+* quantitative fields like yards gained, expected points added, and air yards
+* descriptive fields like run gap and pass location (left/center/right)
+* down, distance, and field position
+
+***
+
+_Methodology_
+
+Summarize passing, receiving, and rushing metrics at the player level, as well as other fields mentioned above, and use roughly 80% of the training data to classify the other 20% and check accuracy. 
+
+Once satisfied with the level of accuracy, the same methodology will be used on the data set for the years 2010 and beyond, then checked anecdotally and/or against other publicly available datasets
+
+
+***
