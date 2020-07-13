@@ -39,3 +39,24 @@ Once satisfied with the level of accuracy, the same methodology will be used on 
 
 
 ***
+`##Nearly all of this analysis depends on having loaded the nflscrapR and nflfastR packages. See documentation to load those before moving on.
+
+library(nflscrapR)
+library(tidyverse)
+library(dplyr)
+library(na.tools)
+library(ggimage)
+library(nflfastR)
+
+##Load up the play by play data by looping the seasons and reading the rds files that are kept on github for nflfastR
+seasons <- 1999:2009
+pbp <- purrr::map_df(seasons, function(x) {
+  readRDS(
+  	url(
+    	glue::glue("https://raw.githubusercontent.com/guga31bb/nflfastR-data/master/data/play_by_play_{x}.rds")
+    	)
+    )
+})
+
+##Then load the roster data
+roster <- readr::read_csv("https://raw.githubusercontent.com/guga31bb/nflfastR-data/master/roster-data/roster.csv.gz")`
