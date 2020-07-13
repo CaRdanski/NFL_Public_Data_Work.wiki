@@ -39,7 +39,8 @@ Once satisfied with the level of accuracy, the same methodology will be used on 
 
 
 ***
-`##Nearly all of this analysis depends on having loaded the nflscrapR and nflfastR packages. See documentation to load those before moving on.
+```
+##Nearly all of this analysis depends on having loaded the nflscrapR and nflfastR packages. See documentation to load those before moving on.
 
 library(nflscrapR)
 library(tidyverse)
@@ -59,4 +60,24 @@ pbp <- purrr::map_df(seasons, function(x) {
 })
 
 ##Then load the roster data
-roster <- readr::read_csv("https://raw.githubusercontent.com/guga31bb/nflfastR-data/master/roster-data/roster.csv.gz")`
+roster <- readr::read_csv("https://raw.githubusercontent.com/guga31bb/nflfastR-data/master/roster-data/roster.csv.gz")
+
+##To Begin, lets just get the id's and see what joins cleanly
+pbp_playerid <- pbp %>%
+  group_by(passer_id,passer_player_name) %>%
+  summarise(plays = n()) %>%
+  rename(id = passer_id) %>%
+  drop_na(id) %>%
+  drop_na(passer_player_name)
+  
+
+roster_playerid <- roster %>%
+  group_by(teamPlayers.gsisId,teamPlayers.displayName,teamPlayers.positionGroup) %>%
+  summarise() %>%
+  rename(id = teamPlayers.gsisId)%>%
+  drop_na(id)
+
+join_passerid <- inner_join(pbp_playerid,roster_playerid,by = "id")
+
+join_passerid %>% head
+```
