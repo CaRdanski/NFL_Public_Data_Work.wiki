@@ -39,6 +39,8 @@ Once satisfied with the level of accuracy, the same methodology will be used on 
 
 
 ***
+
+First, we load in the data
 ```
 ##Nearly all of this analysis depends on having loaded the nflscrapR and nflfastR packages. See documentation to load those before moving on.
 
@@ -61,8 +63,11 @@ pbp <- purrr::map_df(seasons, function(x) {
 
 ##Then load the roster data
 roster <- readr::read_csv("https://raw.githubusercontent.com/guga31bb/nflfastR-data/master/roster-data/roster.csv.gz")
+```
+Our data is loaded, but there's quite a few fields that we really don't need. For now, lets simply check to see that the 'passer' player_id from the play-by-play matches up with the gsis player id from the roster data set. We'll shape these into smaller tables, then join them by their respective ids.
 
-##To Begin, lets just get the id's and see what joins cleanly
+```
+##Make smaller tables
 pbp_playerid <- pbp %>%
   group_by(passer_id,passer_player_name) %>%
   summarise(plays = n()) %>%
@@ -77,7 +82,25 @@ roster_playerid <- roster %>%
   rename(id = teamPlayers.gsisId)%>%
   drop_na(id)
 
+##Join the tables together on the id field. The inner_join function will keep only those records that have a match in both datasets and returns all the columns from both
 join_passerid <- inner_join(pbp_playerid,roster_playerid,by = "id")
 
-join_passerid %>% head
 ```
+Now lets take a look at the data itself - the head function gives us the first few records. remember, we're looking at players that were listed as the 'passer' on individual plays from 1999 to 2009
+
+```
+
+join_passerid %>% head
+
+  id         passer_player_name plays teamPlayers.displayName teamPlayers.positionGroup
+  <chr>      <chr>              <int> <chr>                   <chr>                    
+1 00-0000098 L.Aguiar               1 Louie Aguiar            SPEC                     
+2 00-0000104 T.Aikman             774 Troy Aikman             QB                       
+3 00-0000210 J.Allen                2 James Allen             RB                       
+4 00-0000251 M.Alstott              1 Mike Alstott            RB                       
+5 00-0000339 R.Anderson             3 Richie Anderson         RB                       
+6 00-0000722 T.Banks             1193 Tony Banks              QB  
+  
+```
+
+We find out a few things very quickly! For one, our join seems to work well - all the names seem to line up, and from what we know anecdotally, we can tell that 'T.Aikman' *is* a quarterback, which is the position that was brought in from the roster data. Also, we see that not all passers are Quarterbacks! While this may seem intuitive (ex: we all remember that trick play where the RB threw the ball after a handoff,) it's important for classification because we won't be able to simply say 'if they're ever listed as a passer, classify them as a QB'
