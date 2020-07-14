@@ -23,7 +23,7 @@ _The data & fields of interest_
 
 **nflfastR data set**
 * Season
-* passer/rusher/receiver name and id
+* passer/rusher/receiver name and id (mostly gsis id, but some are another format)
 * binary flags for things like dropback, rush, pass, receiving TD, rushing TD, etc
 * quantitative fields like yards gained, expected points added, and air yards
 * descriptive fields like run gap and pass location (left/center/right)
