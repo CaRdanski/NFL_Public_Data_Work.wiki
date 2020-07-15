@@ -167,3 +167,79 @@ looks like there are always a handful of quarterbacks that are listed as a passe
 ## We'll need more data to go further - let the real data blending begin
 
 As you've probably figured out, we won't be able to classify WRs, RBs, and TEs using only who has been listed as a passer. In this section, we'll summarize a bunch of information and join it together so that each record/row shows one player and lists out their relevant stats, such as receptions, rushes, and average depth of target.
+
+Lets create the tables for passing stats, receiving stats, and rushing stats separately, then rename fields to properly join them into one large table
+
+```
+
+pass_tbl <- pbp %>%
+  filter(week <= 17, qb_dropback == 1, sack != 1, qb_spike != 1) %>%
+  drop_na(passer_player_id) %>%
+  filter(grepl("00-",passer_player_id)) %>%
+  group_by(season, posteam, passer_player_id, passer_player_name) %>%
+  rename(ids = passer_player_id) %>%
+  summarize(passing.yards = sum(yards_gained),completions = sum(complete_pass),total.passes = n(),
+            ints = sum(interception), airyards = sum(air_yards), aDoT = mean(air_yards))
+
+rec_tbl <- pbp %>%
+  filter(week <= 17, qb_dropback == 1, sack != 1, qb_spike != 1) %>%
+  drop_na(receiver_player_id) %>%
+  filter(grepl("00-",receiver_player_id)) %>%
+  group_by(season, posteam, receiver_player_id, receiver_player_name) %>%
+  rename(ids = receiver_player_id)%>%
+  summarize(receiving.yards = sum(yards_gained),receptions = sum(complete_pass),targets = n(),
+            rec_airyards = sum(air_yards), rec_aDoT = mean(air_yards))
+
+rush_tbl <- pbp %>%
+  filter(week <= 17, play_type == "run", penalty == 0) %>%
+  drop_na(rusher_player_id) %>%
+  filter(grepl("00-",rusher_player_id)) %>%
+  group_by(season, posteam, rusher_player_id, rusher_player_name) %>%
+  rename(ids = rusher_player_id) %>%
+  summarize(rushing.yards = sum(yards_gained),rushes = n())
+
+```
+Now we'll join the tables with a full outer join so that we keep any players from either table which may not have joined. Since there's 3 tables and (with as much R as i've learned so far) we can only join them two at a time, I did this in two steps.
+
+```
+
+pass_rush_tbl <- full_join(pass_tbl,rush_tbl,by = c("ids","season"))
+
+all_tbl <- full_join(pass_rush_tbl,rec_tbl,by = c("ids","season"))
+
+```
+Now we clean up the table a bit - I use some 'if na' functionality to make nice, clean columns for player name and team. We won't have to do that with ids or season because those were used as key fields in the join 
+
+```
+
+all_tbl <- all_tbl %>%
+  mutate(player_name = ifelse(!is.na(rusher_player_name), rusher_player_name,
+                              ifelse(!is.na(receiver_player_name), receiver_player_name, passer_player_name))) %>% 
+  mutate(team = ifelse(!is.na(posteam.x), posteam.x,
+                              ifelse(!is.na(posteam.y), posteam.y, posteam))) %>% 
+  select(-passer_player_name,-rusher_player_name,-receiver_player_name,-posteam,-posteam.y,-posteam.x) %>%  
+  select(player_name, team, everything())
+##apparently it won't let me deselect the posteam.x field because it's being used in a groupby, we'll save to a tibble later to rectify this
+
+##check for nulls
+all_tbl %>%
+  group_by() %>% 
+  summarise(name_na = sum(is.na(player_name)), team_na = sum(is.na(team)), id_na = sum(is.na(ids)))
+
+  name_na team_na id_na
+    <int>   <int> <int>
+1       0       0     0
+  
+##looks good - lastly, in order to do classification training, we'll need to add in the 'classes' which is where the roster data comes in
+roster_g <- roster %>% 
+  group_by(teamPlayers.gsisId,team.season,team.abbr,teamPlayers.displayName,teamPlayers.positionGroup) %>% 
+  summarise() %>% 
+  rename(ids = teamPlayers.gsisId, season = team.season, team = team.abbr)
+
+full_tbl <-  inner_join(all_tbl,roster_g, by = c("ids","season","team"))
+full_tbl <- full_tbl %>% 
+  select(teamPlayers.displayName,player_name,teamPlayers.positionGroup,everything()) %>%
+##there are some player positions in here that we don't care about! filter to just 'fantasy relevant' positions
+  filter(teamPlayers.PositionGroup %in% c("QB","WR","RB","TE"))
+
+```
