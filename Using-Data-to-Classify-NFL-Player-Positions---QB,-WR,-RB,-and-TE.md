@@ -243,3 +243,40 @@ full_tbl <- full_tbl %>%
   filter(teamPlayers.PositionGroup %in% c("QB","WR","RB","TE"))
 
 ```
+
+Next we need to split up our data - one table to learn from and inform our classification choices, and one table to apply what we've learned and *test* them against accurate answers
+
+```
+##sample_frac() allows you to take a random % of records
+train <- sample_frac(all.table,.80)
+
+##Using an anti_join gives us all the records that *aren't* in the initial table, giving us a randomized, mutually exclusive tables
+test <- anti_join(all.table, train, by = c('ids','season'))
+
+```
+
+So now we'll add a column to the 'test' table that we will update periodically and check against the teamPlayers.PositionGroup field that's already given
+
+```
+
+test$position_new <- rep("Unknown")
+
+test %>% select(teamPlayers.displayName,season,teamPlayers.positionGroup,position_new) %>% head
+
+  teamPlayers.displayName season teamPlayers.positionGroup position_new
+  <chr>                    <dbl> <chr>                     <chr>       
+1 Jake Plummer              1999 QB                        Unknown     
+2 Frank Sanders             1999 WR                        Unknown     
+3 Carl Pickens              1999 WR                        Unknown     
+4 Akili Smith               1999 QB                        Unknown     
+5 Kevin Johnson             1999 WR                        Unknown     
+6 Terry Kirby               1999 RB                        Unknown  
+
+```
+
+Well, we've already determined that 15ish or more passes in a season almost certainly means it's a Quarterback, but that was kind of cheating since we didn't split the data yet - splitting the data is an important antidote to overfitting your classifications. As the new data comes in, things may be very different!
+
+So the best thing to do at this point is explore our data. We've come to my favorite part - data viz! the ggplot package is my favorite in R. Lets take a look at the distribution of some of the metrics:
+
+```
+
