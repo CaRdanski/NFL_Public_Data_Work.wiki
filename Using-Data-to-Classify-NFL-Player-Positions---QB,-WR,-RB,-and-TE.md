@@ -293,6 +293,11 @@ Looks like it did pretty well. It correctly identified 89 of the 95 QBs in the t
 
 But there's one important thing to note: it didn't classify anyone as a Tight End! In retrospect, this makes sense - how can a computer possibly know the difference between a WR and a TE using only receptions, rushes, and pass attempts? We're going to have to go back to the drawing board to find more data points. We'll need to better explore our data and the best tool for that is one of my guilty passions: data viz.
 
+
+***
+## Data Exploration to Find the TEs
+
+
 * receptions
 * aDoT
 * Avg YpC
