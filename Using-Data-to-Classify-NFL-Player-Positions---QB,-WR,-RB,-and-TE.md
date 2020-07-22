@@ -255,28 +255,15 @@ test <- anti_join(all.table, train, by = c('ids','season'))
 
 ```
 
-So now we'll add a column to the 'test' table that we will update periodically and check against the teamPlayers.PositionGroup field that's already given
+The next steps need some more 'true' statistical methodology - we're going to use a decision tree to tell us what the likely splits are for our four position groups. Think of the methodology like this - R is going to look at our data and make decisions on the 'purest' split of classifications (say, first based on number of passes they've attempted,) then it will use another measure to split that even further (say, number of receptions they caught) and so on, until it has it's best guess for classifications given the information it has. Our initial analysis that told us "call it a QB if it made more than 15 passes in a season" is a version of one of these steps.
+
+There are a number of R packages that will do this - I'm using one called rpart. You'll see that the function asks for a few things, including which metrics to use when splitting the branches, and how many observations need to go into any one branch before it can split (minsplit.) Here I'm simply using total passes, rushes, and receptions and letting it tell me how it expects things to split out. 
 
 ```
 
-test$position_new <- rep("Unknown")
+tree.train <- rpart(teamPlayers.positionGroup~total.passes + rushes + receptions, 
+      data=train, control = rpart.control("minsplit" = 5))
 
-test %>% select(teamPlayers.displayName,season,teamPlayers.positionGroup,position_new) %>% head
-
-  teamPlayers.displayName season teamPlayers.positionGroup position_new
-  <chr>                    <dbl> <chr>                     <chr>       
-1 Jake Plummer              1999 QB                        Unknown     
-2 Frank Sanders             1999 WR                        Unknown     
-3 Carl Pickens              1999 WR                        Unknown     
-4 Akili Smith               1999 QB                        Unknown     
-5 Kevin Johnson             1999 WR                        Unknown     
-6 Terry Kirby               1999 RB                        Unknown  
+rpart.plot(tree.train)
 
 ```
-
-Well, we've already determined that 15ish or more passes in a season almost certainly means it's a Quarterback, but that was kind of cheating since we didn't split the data yet - splitting the data is an important antidote to overfitting your classifications. As the new data comes in, things may be very different!
-
-So the best thing to do at this point is explore our data. We've come to my favorite part - data viz! the ggplot package is my favorite in R. Lets take a look at the distribution of some of the metrics:
-
-```
-
