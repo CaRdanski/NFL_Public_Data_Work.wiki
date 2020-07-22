@@ -269,9 +269,29 @@ rpart.plot(tree.train)
 ```
 ![Decision Tree (No TEs??)](https://user-images.githubusercontent.com/57805733/88127811-95684300-cba2-11ea-9caa-9b4e3970f3a5.png)
 
-Cool - we see that the first thing it does is split by 'rushes >=4': you can see the yes/no on either side to where everything splits. As you follow the branch to the left, it splits at passes >=3, then buckets everything that fell in all the 'yes' categories for those logical splits is being called a QB, and this accounts for 8% of the training data. If we follow the branches on the right, we also find that it's categorizing any player with less than 4 rushes and 2 or more passes as a QB (4% of the data.)
+Cool - we see that the first thing it does is split by 'rushes >=4': you can see the yes/no on either side to where everything splits. As you follow the branch to the left, it splits at passes >=3, then buckets everything that fell in all the 'yes' categories for those logical splits is being called a QB, and this accounts for 8% of the training data. If we follow the branches on the right, we also find that it's categorizing any player with less than 4 rushes and 2 or more passes as a QB (4% of the data) and so on. 
 
-I figure you can deduce the rest of how things are split here - but there's one important thing to note: it didn't classify anyone as a Tight End! In retrospect, this makes sense - how can a computer possibly know the difference between a WR and a TE using only receptions, rushes, and pass attempts? We're going to have to go back to the drawing board to find more data points. We'll need to better explore our data and the best tool for that is one of my guilty passions: data viz.
+Now, more importantly, we want to check to see how that classification works on our test data - the 20% of the data we left out. This step ensures that we're not overfitting the data. Because you want to be able to use this classification methodology on future data, and the future is never precisely the same as the past, you never want to optimize your model to 100% of the past data. Best practice is to do the training/testing split multiple times and have R choose the best model.
+
+```
+
+##The predict function using the model we just saved and the 'class' argument will give us what we need
+tree.predict <- predict(tree.train,test,type = "class")
+
+##a quick table will show us how we did, in a matrix
+with(test,table(tree.predict,teamPlayers.positionGroup))
+
+            teamPlayers.positionGroup
+tree.predict  QB  RB  TE  WR
+          QB  89   0   0   3
+          RB   2 225   0  10
+          TE   0   0   0   0
+          WR   4  61 129 239
+```
+
+Looks like it did pretty well. It correctly identified 89 of the 95 QBs in the test data and 225 of the 286 RBs. Not bad for using nothing but passes, rushes, and receptions.
+
+But there's one important thing to note: it didn't classify anyone as a Tight End! In retrospect, this makes sense - how can a computer possibly know the difference between a WR and a TE using only receptions, rushes, and pass attempts? We're going to have to go back to the drawing board to find more data points. We'll need to better explore our data and the best tool for that is one of my guilty passions: data viz.
 
 * receptions
 * aDoT
