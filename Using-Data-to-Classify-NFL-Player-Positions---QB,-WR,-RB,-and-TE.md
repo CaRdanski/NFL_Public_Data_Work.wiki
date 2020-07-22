@@ -267,4 +267,4 @@ tree.train <- rpart(teamPlayers.positionGroup~total.passes + rushes + receptions
 rpart.plot(tree.train)
 
 ```
-![Decision Tree (No TEs??)](![image](https://user-images.githubusercontent.com/57805733/88127811-95684300-cba2-11ea-9caa-9b4e3970f3a5.png))
+![Decision Tree (No TEs??)](https://user-images.githubusercontent.com/57805733/88127811-95684300-cba2-11ea-9caa-9b4e3970f3a5.png)
