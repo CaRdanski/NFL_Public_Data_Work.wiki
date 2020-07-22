@@ -268,3 +268,14 @@ rpart.plot(tree.train)
 
 ```
 ![Decision Tree (No TEs??)](https://user-images.githubusercontent.com/57805733/88127811-95684300-cba2-11ea-9caa-9b4e3970f3a5.png)
+
+Cool - we see that the first thing it does is split by 'rushes >=4': you can see the yes/no on either side to where everything splits. As you follow the branch to the left, it splits at passes >=3, then buckets everything that fell in all the 'yes' categories for those logical splits is being called a QB, and this accounts for 8% of the training data. If we follow the branches on the right, we also find that it's categorizing any player with less than 4 rushes and 2 or more passes as a QB (4% of the data.)
+
+I figure you can deduce the rest of how things are split here - but there's one important thing to note: it didn't classify anyone as a Tight End! In retrospect, this makes sense - how can a computer possibly know the difference between a WR and a TE using only receptions, rushes, and pass attempts? We're going to have to go back to the drawing board to find more data points. We'll need to better explore our data and the best tool for that is one of my guilty passions: data viz.
+
+* receptions
+* aDoT
+* Avg YpC
+* % of Catches in Left/Center/Right of field
+* % of targets inside the 20 yard line, 10 yard line, goal line
+* penalties (holding??)
