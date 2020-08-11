@@ -50,7 +50,7 @@ recent_w_ids <- purrr::map_df(seasons, function(x) {
   select(play_id,season,posteam,game_id,passer_player_name,passer_player_id,rusher_player_name,rusher_player_id,receiver_player_name,receiver_player_id,play_type,play_type_nfl) ##only the fields we need for now
 )
 
-##summarize the passer player information and standardize it
+##Summarize the passer player information and standardize it
 qb_ids <- recent_w_ids %>%
   filter(!is.na(passer_player_id)) %>%
   select(-receiver_player_id,-rusher_player_id,-receiver_player_name,-rusher_player_name) %>%
@@ -70,11 +70,15 @@ ids<-bind_rows(qb_ids,skill_ids) %>%
 
 ##check on how many player_names are duplicative within a team/season
 name_count <- ids %>%
-  group_by(team.season,team.abbr,name) %>% 
+  group_by(season,posteam,player_name) %>% 
   summarise(count = n()) %>%
   filter(count > 1)
+##it seems that, for the 5 years we're interested in, there are no duplicative names within each team each season.
 
-##need to include anti-join here
+##use anti-join to take away those players we found as duplicative - In this case, it won't drop anything off, but good to keep for process
+ids_no_dup <- anti_join(ids,name_count, by = c("season","posteam","player_name"))
+## this gives 3,099 records/players
+
 ```
 Now we're confident that there won't be any duplication from the pbp side, what about the roster side? Again, filtering to just the last 5 years.
 
@@ -84,29 +88,199 @@ roster <- readr::read_csv("https://raw.githubusercontent.com/guga31bb/nflfastR-d
 roster_ids <- roster %>%
   select(team.season,team.abbr,teamPlayers.firstName,teamPlayers.lastName,teamPlayers.position,teamPlayers.gsisId) %>% 
   filter(teamPlayers.position %in% c("RB","WR","TE","QB")) %>%
+  filter(team.season > 2014) %>%
   mutate(first = substring(teamPlayers.firstName,1,1), name = paste(first,teamPlayers.lastName,sep = "."))
+##4,815 players in this list
 
-name_count <- roster_ids %>%
+
+name_count_roster <- roster_ids %>%
   group_by(team.season,team.abbr,name) %>% 
   summarise(count = n()) %>%
   filter(count > 1)
+
+roster_ids_no_dup <- anti_join(roster_ids,name_count_roster, by = c("team.season","team.abbr","name"))
+##4,797 players in this list - that means 18 times in the 5 year span, there was a case in which a team had multiple qb, wr, rb, or te's with the same first initial and last name
 ```
 So we'll keep those 'exclusions' to the side for now and find a way to better match them later... but we're not done excluding just yet. 
 How many players simply don't join on team/season/first initial & last name?
 
 ```
-code
-```
-This is telling - we can get about X% accuracy by just following the steps above. The 80/20 rule continues to hold true, roughly.
+##an inner join will tell us where we got matches on both sets of data
+clean_pbp_roster <- inner_join(ids_no_dup,roster_ids_no_dup,by = c("season"="team.season","posteam"="team.abbr","player_name"="name"))
+##this table brings back 2,502 records - nearly 600 less than the full play by play table
 
-But now what do we do with the other Y%? Some of those players are genuinely important fantasy players, for example. 
+##we'll want the names of the players that didn't join cleanly for later
+pbp_ids_no_join <- anti_join(ids_no_dup,roster_ids_no_dup,by = c("season"="team.season","posteam"="team.abbr","player_name"="name"))
+```
+This is telling - we can get about 81% accuracy by just following the steps above. The 80/20 rule continues to hold true.
+
+But now what do we do with the other 19%? Some of those players are genuinely important fantasy players, for example. 
 
 *lets use the data*
 
+## A small(ish?) data detour...
 We can use summary information from the play-by-play data to classify players as QB, RB, WR, or TE. In order to do that, we'll need to use the gsis_id that I mentioned above. I use it to join some old data to the roster information and better understand what data tells us about QBs, RBs, and so on. We see those gsis_ids mostly in 2005 and earlier, so i'll use a chunk of data from that period.
 
 ```
-classification project
+seasons <- 1999:2005
+pbp_early <- purrr::map_df(seasons, function(x) {
+  readRDS(
+    url(
+      glue::glue("https://raw.githubusercontent.com/guga31bb/nflfastR-data/master/data/play_by_play_{x}.rds")
+    )
+  )
+}
+)
+
+##If our goal is classification of players we might care about, it's unreasonable to use every player that ever pops up in the pbp data, so the following tables have a somewhat arbitrary threshold
+
+#important passing metrics
+pass_tbl <- pbp_early %>%
+  filter(week <= 17, qb_dropback == 1, sack != 1, qb_spike != 1) %>%
+  drop_na(passer_player_id) %>%
+  group_by(season, posteam, passer_player_id, passer_player_name) %>%
+  rename(ids = passer_player_id) %>%
+  summarize(Passing.Yards = sum(yards_gained),
+            Completions = sum(complete_pass),
+            Total.Passes = n(),
+            INTs = sum(interception), 
+            Pass.TDs = sum(touchdown),
+            Airyards = sum(air_yards), 
+            aDoT = mean(air_yards),
+            AvgYardsPerComp = mean(yards_gained),
+            Attempts.Inside.10 = length(qb_dropback[yardline_100<=10]),
+            Attempts.Inside.5 = length(qb_dropback[yardline_100<=5]),
+            TD.Rate = Pass.TDs/Total.Passes,
+            Completion.Rate = Completions/Total.Passes) %>%
+  filter(Total.Passes >= 150)
+
+#important receiving metrics
+rec_tbl <- pbp_early %>%
+  filter(week <= 17, qb_dropback == 1, sack != 1, qb_spike != 1) %>%
+  drop_na(receiver_player_id) %>%
+  group_by(season, posteam, receiver_player_id, receiver_player_name) %>%
+  rename(ids = receiver_player_id)%>%
+  summarize(Receiving.Yards = sum(yards_gained),
+            Receptions = sum(complete_pass),
+            Targets = n(),
+            Rec.TDs = sum(touchdown),
+            Rec.Airyards = sum(air_yards), 
+            Rec.DoT = mean(air_yards), 
+            AvgYardsPerRec = mean(yards_gained),
+            Target.Inside.10 = length(qb_dropback[yardline_100<=10]),
+            Target.Inside.5 = length(qb_dropback[yardline_100<=5]),
+            Catch.Rate = Receptions/Targets,
+            Rec.TD.Rate = Rec.TDs/Targets,
+            Receiver.Fumbles = sum(fumble),
+            Percent.Targets.Inside.5 = Target.Inside.5/Targets) %>%
+  filter(Receptions > 10)
+
+#important rushing metrics
+rush_tbl <- pbp_early %>%
+  filter(week <= 17, play_type == "run", penalty == 0) %>%
+  drop_na(rusher_player_id) %>%
+  group_by(season, posteam, rusher_player_id, rusher_player_name) %>%
+  rename(ids = rusher_player_id) %>%
+  summarize(Rushing.Yards = sum(yards_gained),
+            Rushes = n(), 
+            Rush.TDs = sum(touchdown),
+            YardsPerCarry = mean(yards_gained),
+            Rush.Inside.5 = length(rush_attempt[yardline_100<=5]),
+            Rush.Inside.10 = length(rush_attempt[yardline_100<=10]),
+            Rush.Inside.1 = length(rush_attempt[yardline_100<=1]),
+            Rusher.Fumbles = sum(fumble_lost)) %>%
+  filter(Rushes > 10)
+
+
+pass_rush_tbl <- full_join(pass_tbl,rush_tbl,by = c("ids","season"))
+
+all_tbl <- full_join(pass_rush_tbl,rec_tbl,by = c("ids","season"))
+
+
+##lock in our grouped/summarized table as it's own dataframe
+all.tbl <- as_tibble(all_tbl)
+
+#add in fantasy points!
+all.tbl <- all.tbl %>%
+  mutate(FF.Standard.Points.Pass.6 = na.replace((Passing.Yards/25),0)+na.replace((Pass.TDs*6),0)-na.replace((INTs*2),0)+na.replace((Rushing.Yards/10),0)+
+           na.replace((Rush.TDs*6),0)+na.replace((Receiving.Yards/10),0)+na.replace((Rec.TDs*6),0)-
+           na.replace((Receiver.Fumbles*2),0)-na.replace((Rusher.Fumbles*2),0),
+         FF.Standard.Points.Pass.4 = na.replace((Passing.Yards/25),0)+na.replace((Pass.TDs*4),0)-na.replace((INTs*2),0)+na.replace((Rushing.Yards/10),0)+
+           na.replace((Rush.TDs*6),0)+na.replace((Receiving.Yards/10),0)+na.replace((Rec.TDs*6),0)-
+           na.replace((Receiver.Fumbles*2),0)-na.replace((Rusher.Fumbles*2),0),
+         FF.PPR.Points.Pass.6 = na.replace((Passing.Yards/25),0)+na.replace((Pass.TDs*6),0)-na.replace((INTs*2),0)+na.replace((Rushing.Yards/10),0)+
+           na.replace((Rush.TDs*6),0)+na.replace(Receptions,0)+na.replace((Receiving.Yards/10),0)+na.replace((Rec.TDs*6),0)-
+           na.replace((Receiver.Fumbles*2),0)-na.replace((Rusher.Fumbles*2),0),
+         FF.PPR.Points.Pass.4 = na.replace((Passing.Yards/25),0)+na.replace((Pass.TDs*4),0)-na.replace((INTs*2),0)+na.replace((Rushing.Yards/10),0)+
+           na.replace((Rush.TDs*6),0)+na.replace(Receptions,0)+na.replace((Receiving.Yards/10),0)+na.replace((Rec.TDs*6),0)-
+           na.replace((Receiver.Fumbles*2),0)-na.replace((Rusher.Fumbles*2),0))
+
+##clean up the table fields and make things more reasonable
+all.tbl <- all.tbl %>%
+  mutate(player_name = ifelse(!is.na(rusher_player_name), rusher_player_name,
+                              ifelse(!is.na(receiver_player_name), receiver_player_name, passer_player_name))) %>%
+         mutate(team = ifelse(!is.na(posteam.x), posteam.x,
+                              ifelse(!is.na(posteam.y), posteam.y, posteam)))%>% 
+  select(-passer_player_name,-rusher_player_name,-receiver_player_name) %>%  
+  select(player_name,team,season,everything())
+
+##in order to cleanly join to the roster dataset, lets just pick the ones that we know will join
+gsis.tbl <- all.tbl %>%
+  filter(grepl("00-",ids))
+
+##lets add in other data that may help to identify TEs..
+holding_pens <- pbp_early %>%
+  filter(penalty == 1) %>%
+  filter(grepl("Offensive Holding",desc)) %>% 
+  group_by(penalty_player_id,posteam,season) %>% 
+  summarise(holding_penalties = n()) %>% 
+  filter(grepl("00-",penalty_player_id)) ##only using gsis ids
+
+fs_pens <- pbp_early %>%
+  filter(penalty == 1) %>%
+  filter(grepl("False",desc)) %>% 
+  group_by(penalty_player_id,posteam,season) %>% 
+  summarise(fs_penalties = n()) %>% 
+  filter(grepl("00-",penalty_player_id)) ##only using gsis ids
+
+pens <- pbp %>%
+  filter(penalty == 1) %>%
+  group_by(penalty_player_id,posteam,season) %>% 
+  summarise(penalties = n()) %>% 
+  filter(grepl("00-",penalty_player_id)) ##only using gsis ids
+
+
+all_table2 <- left_join(all.tbl,holding_pens,
+                         by = c("ids" = "penalty_player_id","season" = "season"))
+
+all_table2 <- left_join(all_table2,fs_pens,
+                        by = c("ids" = "penalty_player_id","season" = "season"))
+
+all_table2 <- left_join(all_table2,pens,
+                        by = c("ids" = "penalty_player_id","season" = "season"))
+
+all_table2 <- all_table2 %>%
+  select(-posteam.x,-posteam.x.x,-posteam.y,-posteam.y.y,-posteam.x.x.x,-posteam.y.y.y) %>%
+  mutate(holding_fs_pens = na.replace(holding_penalties,0) + na.replace(fs_penalties,0))
+
+all.tbl2 <- as_tibble(all_table2)
+##2,912 rows/players
+
+roster_gsis_id <- roster %>%
+  group_by(teamPlayers.gsisId,teamPlayers.displayName,teamPlayers.positionGroup,team.season) %>%
+  summarise() %>%
+  rename(id = teamPlayers.gsisId,season = team.season)%>%
+  drop_na(id) %>%
+  filter(teamPlayers.positionGroup %in% c("WR","TE","QB","RB")) %>%
+  filter(season < 2006 & season > 1998)
+##4,677 rows/players! there's a lot more rostered players than players who show up in the play-by-play. This makes sense - backups waiting for their turn
+
+pos.tbl <- inner_join(all.tbl2,roster_gsis_id, by = c("ids" = "id","season" = "season"))
+##1,571 rows/players - only 54% of the original table, but we know these are all clean joins and now we can do some analysis
+
+
+
+
 ```
 
 We could sit and tweak the model further, but I think we have enough to go off of, if we're only worried (for now) about fantasy-relevant QB/RB/WR/TE.
