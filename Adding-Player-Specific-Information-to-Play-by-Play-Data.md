@@ -278,7 +278,11 @@ roster_gsis_id <- roster %>%
 pos.tbl <- inner_join(all.tbl2,roster_gsis_id, by = c("ids" = "id","season" = "season"))
 ##1,571 rows/players - only 54% of the original table, but we know these are all clean joins and now we can do some analysis
 
+non_qb_passers <- pos.tbl %>%
+  filter(teamPlayers.positionGroup != "QB") %>%
+  arrange(desc(Total.Passes))
 
+head(non_qb_passers)
 
 
 ```
