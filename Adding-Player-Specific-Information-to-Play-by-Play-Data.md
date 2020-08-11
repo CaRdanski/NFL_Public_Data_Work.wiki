@@ -29,15 +29,67 @@ So going forward, we can't cleanly join on any player_ids... But we've still got
 So question 1) If we joined on team, season, and player first initial & last name, how many things would we get wrong?
 Well, the first thing we need to do is make sure that the combination of information above is *unique* - if we had, say, multiple players with the same first initial and last name on a team in the same season, they might connect back to multiple different ages, weights, heights, etc from the roster data set. There's bound to be a few of these, so lets do some data blending and filter them out, making sure to keep track of what % of players that means we'd be excluding.
 
-Since we'll be primarily concverned with classifying players going forward, we'll take a look at the last 5 years of play-by-play.
+Since we'll be primarily concerned with classifying players going forward, we'll take a look at the last 5 years of play-by-play.
 
 ```
-add code here
+library(nflscrapR)
+library(tidyverse)
+library(dplyr)
+library(na.tools)
+library(ggimage)
+library(nflfastR)
+
+seasons <- 2015:2019 ##Grab the last 5 years
+recent_w_ids <- purrr::map_df(seasons, function(x) {
+  readRDS(
+    url(
+      glue::glue("https://raw.githubusercontent.com/guga31bb/nflfastR-data/master/data/play_by_play_{x}.rds")
+    )
+  )
+} %>%
+  select(play_id,season,posteam,game_id,passer_player_name,passer_player_id,rusher_player_name,rusher_player_id,receiver_player_name,receiver_player_id,play_type,play_type_nfl) ##only the fields we need for now
+)
+
+##summarize the passer player information and standardize it
+qb_ids <- recent_w_ids %>%
+  filter(!is.na(passer_player_id)) %>%
+  select(-receiver_player_id,-rusher_player_id,-receiver_player_name,-rusher_player_name) %>%
+  rename(player_id = passer_player_id, player_name = passer_player_name)
+
+##Summarize the receiver and rusher player information and standardize it to match the passer player info
+skill_ids <- recent_w_ids %>%
+  mutate(player_id = ifelse(is.na(rusher_player_id),receiver_player_id,rusher_player_id),
+         player_name = ifelse(is.na(rusher_player_name),receiver_player_name,rusher_player_name)) %>% 
+  select(-receiver_player_id,-rusher_player_id,-passer_player_id, -receiver_player_name,-rusher_player_name,-passer_player_name) %>% 
+  filter(!is.na(player_id))
+
+##stack the two tables on top of each other - now we have a full list of players and IDs
+ids<-bind_rows(qb_ids,skill_ids) %>%
+  group_by(season,posteam,player_name,player_id) %>%
+  summarize()
+
+##check on how many player_names are duplicative within a team/season
+name_count <- ids %>%
+  group_by(team.season,team.abbr,name) %>% 
+  summarise(count = n()) %>%
+  filter(count > 1)
+
+##need to include anti-join here
 ```
 Now we're confident that there won't be any duplication from the pbp side, what about the roster side? Again, filtering to just the last 5 years.
 
 ```
-code
+roster <- readr::read_csv("https://raw.githubusercontent.com/guga31bb/nflfastR-data/master/roster-data/roster.csv.gz")
+
+roster_ids <- roster %>%
+  select(team.season,team.abbr,teamPlayers.firstName,teamPlayers.lastName,teamPlayers.position,teamPlayers.gsisId) %>% 
+  filter(teamPlayers.position %in% c("RB","WR","TE","QB")) %>%
+  mutate(first = substring(teamPlayers.firstName,1,1), name = paste(first,teamPlayers.lastName,sep = "."))
+
+name_count <- roster_ids %>%
+  group_by(team.season,team.abbr,name) %>% 
+  summarise(count = n()) %>%
+  filter(count > 1)
 ```
 So we'll keep those 'exclusions' to the side for now and find a way to better match them later... but we're not done excluding just yet. 
 How many players simply don't join on team/season/first initial & last name?
