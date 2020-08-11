@@ -9,7 +9,6 @@ To begin, the play by play data does not explicitly state the position of the pl
 Having accurate player age, weight, and height on all metrics then expands that analysis exponentially - For Dynasty Fantasy Football, when do players typically see a decline in production? For general football analysis, is it better for a running back to be young, short, and heavy, or older and taller? How important is height to WR production?
 accurate player age (via birthday,) height, weight, and specific position, which could be used for fantasy breakouts and/or other projections
 
-..maybe a quick summarise() and ggplot histogram for age, weight, and height - facet by season or postion?
 
 ## The problem at hand...
 ### "Great!" You say, "Lets just join on player_id and get all the information!"
@@ -30,10 +29,12 @@ So going forward, we can't cleanly join on any player_ids... But we've still got
 So question 1) If we joined on team, season, and player first initial & last name, how many things would we get wrong?
 Well, the first thing we need to do is make sure that the combination of information above is *unique* - if we had, say, multiple players with the same first initial and last name on a team in the same season, they might connect back to multiple different ages, weights, heights, etc from the roster data set. There's bound to be a few of these, so lets do some data blending and filter them out, making sure to keep track of what % of players that means we'd be excluding.
 
+Since we'll be primarily concverned with classifying players going forward, we'll take a look at the last 5 years of play-by-play.
+
 ```
 add code here
 ```
-Now we're confident that there won't be any duplication from the pbp side, what about the roster side?
+Now we're confident that there won't be any duplication from the pbp side, what about the roster side? Again, filtering to just the last 5 years.
 
 ```
 code
@@ -50,7 +51,7 @@ But now what do we do with the other Y%? Some of those players are genuinely imp
 
 *lets use the data*
 
-We can use summary information from the play-by-play data to classify players as QB, RB, WR, or TE. In order to do that, we'll need to use the gsis_id that I mentioned above. I use it to join some old data to the roster information and better understand what data tells us about QBs, RBs, and so on.
+We can use summary information from the play-by-play data to classify players as QB, RB, WR, or TE. In order to do that, we'll need to use the gsis_id that I mentioned above. I use it to join some old data to the roster information and better understand what data tells us about QBs, RBs, and so on. We see those gsis_ids mostly in 2005 and earlier, so i'll use a chunk of data from that period.
 
 ```
 classification project
@@ -58,10 +59,10 @@ classification project
 
 We could sit and tweak the model further, but I think we have enough to go off of, if we're only worried (for now) about fantasy-relevant QB/RB/WR/TE.
 
-If passes > 5 and receptions <5, we can be reasonably sure it's a QB.
-If passes <5 and rushes >10, then we can be reasonably sure it's a Running Back.
-If passes <5, rushes <10, holding penalties/false start penalties > 1, and targets inside the 5 > 20%, then TE
-otherwise, WR
+* If passes > 5 and receptions <5, we can be reasonably sure it's a QB.
+* If passes <5 and rushes >10, then we can be reasonably sure it's a Running Back.
+* If passes <5, rushes <10, holding penalties/false start penalties > 1, and targets inside the 5 > 20%, then TE
+* otherwise, WR
 
 the specificity/sensitivity matrix tells us we're about X% accurate on true positives - or Y% if we're mushing together TE/WR! and remember, while this might not be 100% accurate, we only have to use it for about 15% of incoming players, so it's adding incremental value.
 
@@ -72,7 +73,7 @@ code
 ```
 
 ## Total Accuracy
-Pulling everything together, we now have a fully automated process that gets us A out of B#, or X% of players properly matched! Lets check in on the people that are still left out and see what impact that might have, on a scale of fantasy points. We're checking to see if there were any players left off that might be above replacement level, for example
+Pulling everything together, we now have a fully automated process that gets us A out of B#, or X% of players properly matched! Lets check in on the people that are still left out and see what impact that might have, on a scale of fantasy points. We're checking to see if there were any players left off that might be above replacement level, for example.
 
 ```
 code
