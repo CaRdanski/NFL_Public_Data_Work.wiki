@@ -276,16 +276,95 @@ roster_gsis_id <- roster %>%
 ##4,677 rows/players! there's a lot more rostered players than players who show up in the play-by-play. This makes sense - backups waiting for their turn
 
 pos.tbl <- inner_join(all.tbl2,roster_gsis_id, by = c("ids" = "id","season" = "season"))
-##1,571 rows/players - only 54% of the original table, but we know these are all clean joins and now we can do some analysis
-
-non_qb_passers <- pos.tbl %>%
-  filter(teamPlayers.positionGroup != "QB") %>%
-  arrange(desc(Total.Passes))
-
-head(non_qb_passers)
-
+##2,097 rows/players - a full 83% of the original table. Not perfect, but we know these are all clean joins and now we can do some analysis
 
 ```
+Now using our pos.tbl as our clean and tidy data set, we'll use a decision tree model to tell us what factors are important for classifying positions. Once we have a generally accurate model, it will incrementally help us join the play by play information to the roster information.
+
+```
+
+##Need a package that will create and visualize our decision trees for us
+
+library(rpart)
+library(rpart.plot)
+
+train <- sample_frac(pos.tbl,.80) #split the table into train and test datasets
+
+test <- anti_join(pos.tbl, train, by = c('ids','season'))
+
+#train the model on the 80%...
+tree.train <- rpart(teamPlayers.positionGroup~ Completions + Percent.Opp.Rushes + Percent.Opp.Targets + 
+                       holding_fs_pens + Percent.Targets.Inside.5, 
+                    data=train, control = rpart.control("minsplit" = 3))
+
+
+rpart.plot(tree.train)
+
+```
+
+picture of D Tree 1
+
+```
+
+#test the model on the leftover 20%...
+tree.predict <- predict(tree.train,test,type = "class")
+
+with(test,table(tree.predict,teamPlayers.positionGroup))
+            teamPlayers.positionGroup
+tree.predict  QB  RB  TE  WR
+          QB  35   0   0   0
+          RB   4 128   0   0
+          TE   0   2  23   7
+          WR   0  12  27 140
+```
+
+Not bad! 52 wrong answers out of 378 (86% accuracy) Lets prune a bit - we'll try including rushes/receptions as a percent of their total work rather than absolute numbers
+
+```
+
+tree.train2 <- rpart(teamPlayers.positionGroup~ Completions + Rushes + Percent.Opp.Rushes + Percent.Opp.Targets + 
+                       holding_penalties + Percent.Targets.Inside.5 + Catch.Rate + AvgYardsPerRec + Rec.TD.Rate, 
+                     data=train, control = rpart.control("minsplit" = 3))
+
+rpart.plot(tree.train2)
+
+tree.predict2 <- predict(tree.train2,test,type = "class")
+
+with(test,table(tree.predict2,teamPlayers.positionGroup))
+tree.predict2  QB  RB  TE  WR
+           QB  35   0   0   0
+           RB   4 135   3   2
+           TE   0   3  22  11
+           WR   0   4  25 134
+```
+Interestingly, still 52 incorrect as well (83% accuracy) though there were some shifts. We could attempt to tweak the model further and further, but for this project I think we've gone far enough.
+
+So we're left with some heuristics from the decision tree, and we can use those to assign classifications, including leaving an 'unknown' category for those that we're not quite sure about
+
+##General Rules...
+## RB : Percent of Opportunity that is Rushes > 0.24 (or 0.2??)
+## QB : Percent of Opp that is rushes < 0.2 and Completions > 25
+##WR and TE are harder
+## TE : Percent of Opp that is rushes < 0.2 and Completions < 25 and catch rate < 0.63 (0.6?) and percent targets inside 5 > 0.025
+## WR : Percent of Opp that is rushes < 0.2 and Completions < 25 and catch rate > 0.63 (0.6?) and percent targets inside 5 > 0.047 (0.04?)
+## What does that leave us as undecided?
+
+
+##Lets assign what we can
+```
+
+pos.tbl$position <- "Unknown"
+pos.tbl$position[pos.tbl$Percent.Opp.Rushes > 0.24 & pos.tbl$Completions < 30] <- "RB"
+pos.tbl$position[pos.tbl$Percent.Opp.Rushes < 0.24 & pos.tbl$Completions > 30] <- "QB"
+pos.tbl$position[pos.tbl$Percent.Opp.Rushes < 0.24 & pos.tbl$Completions < 30 & pos.tbl$Catch.Rate > 0.63 & pos.tbl$AvgYardsPerRec > 5.9 & pos.tbl$Percent.Targets.Inside.5 > 0.025] <- "TE"
+pos.tbl$position[pos.tbl$Percent.Opp.Rushes < 0.24 & pos.tbl$Completions < 30 & pos.tbl$Catch.Rate < 0.63] <- "WR"
+
+#show accuracy matrix
+table(pos.tbl$teamPlayers.positionGroup, pos.tbl$position)
+prop.table(table(pos.tbl$teamPlayers.positionGroup, pos.tbl$position),1)
+```
+
+
 
 We could sit and tweak the model further, but I think we have enough to go off of, if we're only worried (for now) about fantasy-relevant QB/RB/WR/TE.
 
