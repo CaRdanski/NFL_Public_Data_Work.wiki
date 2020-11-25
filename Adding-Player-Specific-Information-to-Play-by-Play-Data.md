@@ -337,20 +337,12 @@ tree.predict2  QB  RB  TE  WR
            TE   0   3  22  11
            WR   0   4  25 134
 ```
+<picture of D Tree 2>
+
 Interestingly, still 52 incorrect as well (83% accuracy) though there were some shifts. We could attempt to tweak the model further and further, but for this project I think we've gone far enough.
 
 So we're left with some heuristics from the decision tree, and we can use those to assign classifications, including leaving an 'unknown' category for those that we're not quite sure about
 
-##General Rules...
-## RB : Percent of Opportunity that is Rushes > 0.24 (or 0.2??)
-## QB : Percent of Opp that is rushes < 0.2 and Completions > 25
-##WR and TE are harder
-## TE : Percent of Opp that is rushes < 0.2 and Completions < 25 and catch rate < 0.63 (0.6?) and percent targets inside 5 > 0.025
-## WR : Percent of Opp that is rushes < 0.2 and Completions < 25 and catch rate > 0.63 (0.6?) and percent targets inside 5 > 0.047 (0.04?)
-## What does that leave us as undecided?
-
-
-##Lets assign what we can
 ```
 
 pos.tbl$position <- "Unknown"
@@ -361,19 +353,27 @@ pos.tbl$position[pos.tbl$Percent.Opp.Rushes < 0.24 & pos.tbl$Completions < 30 & 
 
 #show accuracy matrix
 table(pos.tbl$teamPlayers.positionGroup, pos.tbl$position)
+
+      QB  RB  TE Unknown  WR
+  QB 199   9   0       0   0
+  RB   0 712   8      78  12
+  TE   0   0  91      70 146
+  WR   0   0  38      82 652
+
 prop.table(table(pos.tbl$teamPlayers.positionGroup, pos.tbl$position),1)
+
+              QB          RB          TE     Unknown          WR
+  QB 0.956730769 0.043269231 0.000000000 0.000000000 0.000000000
+  RB 0.000000000 0.879012346 0.009876543 0.096296296 0.014814815
+  TE 0.000000000 0.000000000 0.296416938 0.228013029 0.475570033
+  WR 0.000000000 0.000000000 0.049222798 0.106217617 0.844559585
+
+
 ```
 
+<maybe a color-shaded table here for the accuracy?>
 
-
-We could sit and tweak the model further, but I think we have enough to go off of, if we're only worried (for now) about fantasy-relevant QB/RB/WR/TE.
-
-* If passes > 5 and receptions <5, we can be reasonably sure it's a QB.
-* If passes <5 and rushes >10, then we can be reasonably sure it's a Running Back.
-* If passes <5, rushes <10, holding penalties/false start penalties > 1, and targets inside the 5 > 20%, then TE
-* otherwise, WR
-
-the specificity/sensitivity matrix tells us we're about X% accurate on true positives - or Y% if we're mushing together TE/WR! and remember, while this might not be 100% accurate, we only have to use it for about 15% of incoming players, so it's adding incremental value.
+the specificity/sensitivity matrix tells us we're about X% accurate on true positives. And remember, while this might not be 100% accurate, we only have to use it for about 15% of incoming players, so it's adding incremental value.
 
 In order to truly be helpful, we need to check how many players 'fall off' the join when joining on team, season, *position* and first initial.last name
 
