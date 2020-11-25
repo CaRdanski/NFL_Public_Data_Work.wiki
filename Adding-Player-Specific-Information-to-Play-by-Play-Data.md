@@ -302,7 +302,7 @@ rpart.plot(tree.train)
 
 ```
 
-picture of D Tree 1
+![image](https://user-images.githubusercontent.com/57805733/100262384-0e452600-2f1a-11eb-9b1d-93d7ebcff7b1.png)
 
 ```
 
