@@ -3,7 +3,7 @@ There are a number of key data sources available in R if you're interested in NF
 The packages I'll be covering here are:
 
 ### ffverse
-Found here https://github.com/ffverse | **created/curated by Tan Ho**
+Found here https://github.com/ffverse | **created/curated by Tan Ho** citation("nflreadr")
 
 Includes 3 packages
 
