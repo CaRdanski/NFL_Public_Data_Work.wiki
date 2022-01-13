@@ -337,7 +337,6 @@ tree.predict2  QB  RB  TE  WR
            TE   0   3  22  11
            WR   0   4  25 134
 ```
-<picture of D Tree 2>
 
 Interestingly, still 52 incorrect as well (83% accuracy) though there were some shifts. We could attempt to tweak the model further and further, but for this project I think we've gone far enough.
 
@@ -371,48 +370,10 @@ prop.table(table(pos.tbl$teamPlayers.positionGroup, pos.tbl$position),1)
 
 ```
 
-<maybe a color-shaded table here for the accuracy?>
+##Final Analysis... for now
+There are a number of things we can do from here, including different tweaks to the model/heuristics, or a saved dataframe/csv that would be manually crossed names to get us to 100% coverage. We could also look into other positions, such as CB, LB, or D-line.
 
-the specificity/sensitivity matrix tells us we're about X% accurate on true positives. And remember, while this might not be 100% accurate, we only have to use it for about 15% of incoming players, so it's adding incremental value.
+As it stands our model/heuristics found 95.6% of true positives at the QB position, about 88% true positives at RB, only about 30% true positives at TE, and 84% true positives at WR. Clearly the next few tweaks we would want to make to the model are anything we can find on how tight ends distinguish themselves on the field from, say, the 3rd WR on a team. With the data as gathered on any given play, this is difficult because we don't have information on top speed or specific spaces on the field where catches were made. 
 
-In order to truly be helpful, we need to check how many players 'fall off' the join when joining on team, season, *position* and first initial.last name
-
-```
-code
-```
-
-## Total Accuracy
-Pulling everything together, we now have a fully automated process that gets us A out of B#, or X% of players properly matched! Lets check in on the people that are still left out and see what impact that might have, on a scale of fantasy points. We're checking to see if there were any players left off that might be above replacement level, for example.
-
-```
-code
-```
-As we go forward, it may make sense to keep a manual document to fill in the cracks - a little bit of typing in an excel file and saving it for later can be tedious now, but is great to get us to 100%
-
-That's it for the methodology! Lets go through some dataviz to show how useful this information can be
-
-## Analysis
-
-Age Trends - EPA per play by position vs age
-```
-code w/viz
-```
- 
-What is the average weight of the RB1 on each team (by fantasy points) by year?
-```
-code w/viz
-```
-
-
-What is the average height of the WR1 on each team (by fantasy points) by year?
-```
-code w/viz
-```
-
-Certain roster types and their performance (this one is cheating because we didn't need to join any player_ids!)
-```
-code w/viz
-performance of rosters that keep 5+ RBs, for example
-```
-
-Part 2 will be defensive players!
+###Post-project updates
+The roster data set as well as the nflscrapR data package have been updated since this project started - they now include a bunch of very clean player IDs that basically negate the issue of not being able to properly join the two. Analysis to the moon! Big shout out to the package contributors, Ben, Sebastian, and Tan, whose github package work can be found here: https://github.com/nflverse/nflfastR-data
