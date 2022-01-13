@@ -370,10 +370,10 @@ prop.table(table(pos.tbl$teamPlayers.positionGroup, pos.tbl$position),1)
 
 ```
 
-##Final Analysis... for now
+## Final Analysis... for now
 There are a number of things we can do from here, including different tweaks to the model/heuristics, or a saved dataframe/csv that would be manually crossed names to get us to 100% coverage. We could also look into other positions, such as CB, LB, or D-line.
 
 As it stands our model/heuristics found 95.6% of true positives at the QB position, about 88% true positives at RB, only about 30% true positives at TE, and 84% true positives at WR. Clearly the next few tweaks we would want to make to the model are anything we can find on how tight ends distinguish themselves on the field from, say, the 3rd WR on a team. With the data as gathered on any given play, this is difficult because we don't have information on top speed or specific spaces on the field where catches were made. 
 
-###Post-project updates
+### Post-project updates
 The roster data set as well as the nflscrapR data package have been updated since this project started - they now include a bunch of very clean player IDs that basically negate the issue of not being able to properly join the two. Analysis to the moon! Big shout out to the package contributors, Ben, Sebastian, and Tan, whose github package work can be found here: https://github.com/nflverse/nflfastR-data
