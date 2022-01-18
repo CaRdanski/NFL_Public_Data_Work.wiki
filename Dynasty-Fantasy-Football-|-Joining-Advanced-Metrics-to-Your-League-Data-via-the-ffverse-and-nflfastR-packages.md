@@ -26,6 +26,8 @@ Includes half a dozen packages. Here are the few we will use below:
 
 As shown in the vignette (for the mfl version) here _https://ffscrapr.ffverse.com/articles/mfl_basics.html_, the ff_connect() functions allow you to retrieve information from your league's site
 
+
+
 ```
 library(ffscrapr)
 library(dplyr)
@@ -80,7 +82,11 @@ centaur_rosters <- ff_rosters(centaur) ##this will be our key starting data set
 # … with 322 more rows
 ```
 
+
+
 After successfully connecting to our league roster information, we can now use data from the ffpros package to join in current expert valuations
+
+
 
 ```
 player_values_csv <- dp_values("values-players.csv")
@@ -111,9 +117,13 @@ A tibble: 332 × 13
  9 0001         Booze Hounds   12611     Goff, Jared     QB    DET    27.2 ROSTER        2016       1             130  
 10 0001         Booze Hounds   15261     Hubbard, Chuba  RB    CAR    22.6 ROSTER        2021       4             142  
 ```
+
+
 Here you can see all the rostered players now have an expert consensus value attached to them! 
 
 Just as a quick aside, lets see the summary values of each team (I won't tell you which one is mine)
+
+
 
 ```
 value_summary <- centaur_values %>% 
@@ -144,6 +154,7 @@ A tibble: 12 × 7
 
 ```
 
+
 So this is a great start! 
 
 We can tell the strengths and weaknesses of each dynasty team and who should be playing for better draft position (tanking) or making a few trades to take them over the edge for the 'ship!
@@ -164,6 +175,8 @@ Fields we're pulling:
 * Binary Starter Yes/No for the week
 
 And once we combine the two tables, we can also use date fields to calculate the age of the player at each weekly data point
+
+
 
 ```
 library(nflfastR)
@@ -339,11 +352,16 @@ player_data_pos_ranks <- player_data_w_roster %>%
 #   flex_position <chr>, weekly_fantasy_rank_ppr_4 <int>, weekly_flex_rank_ppr_4 <int>
   
 ```
+
+
+
 This data set we now have is pretty powerful - weekly fantasy points and positional rankings as well as a large number of other metrics that may be fantasy relevant. Especially in dynasty, we may be interested in metrics that are more stable year-over-year, such as EPA and airyards.
 
 Before we join the two data sets together, let's go through the steps to add 'starter points' below. We'll create a table that filters to just to those weekly values, then join that back to the core data source via position. We can then subtract the difference from any one player's weekly performance and get their 'starter points.' You'll see I've used the typical 12 team league standard roster settings - the way the math works out, if a WR scored more than the 25th ranked WR for the week, they've gained positive starter points (since each team must start 2 WRs, so we care about the top 24) 
 
 Though obviously the league and team owners may never perfectly start the top starters, this is a good way to get at the data to understand what better moves they could have made. More importantly, it helps us analyze player relevance for dynasty.
+
+
 
 ```
 replacement_level <- player_data_pos_ranks %>% 
@@ -362,30 +380,37 @@ replacement_flex <- player_data_pos_ranks %>%
 player_data_w_replacement_lvl1 <- full_join(player_data_pos_ranks,replacement_level, by = c("season","week","position","flex_position"))
 player_data_w_replacement_lvl2 <- full_join(player_data_w_replacement_lvl1,replacement_flex, by = c("season","week","flex_position"))
 
-full_player_data <- player_data_w_replacement_lvl2 %>% 
+ff_player_weekly_data <- player_data_w_replacement_lvl2 %>% 
+  filter(position %in% c('QB','RB','WR','TE')) %>% 
   mutate(starter_points = FF.PPR.Points.Pass.4 - rep_lvl_pos_FF_points,
-         flex_starter_points = FF.PPR.Points.Pass.4 - rep_lvl_flex_FF_points)
+         flex_starter_points = FF.PPR.Points.Pass.4 - rep_lvl_flex_FF_points,
+         pos_starter_boolean = ifelse(FF.PPR.Points.Pass.4 > rep_lvl_pos_FF_points, 1, 0),
+         flex_starter_boolean = ifelse(FF.PPR.Points.Pass.4 > rep_lvl_pos_FF_points,1,
+                                       ifelse(FF.PPR.Points.Pass.4 > rep_lvl_flex_FF_points,1,0))
+         )
 
-# A tibble: 5,281 × 41
-# Groups:   season, week, flex_position [81]
-   player_name team  season  week game_date  game_id         player_id  Receiving.Yards Targets Receptions Rec.TDs Receiver.Fumbles
-   <chr>       <chr>  <dbl> <int> <chr>      <chr>           <chr>                <dbl>   <dbl>      <dbl>   <dbl>            <dbl>
- 1 A.Hooker    TEN     2021     1 2021-09-12 2021_01_ARI_TEN 00-0035632               6       1          1       0                0
- 2 M.Farley    TEN     2021     1 2021-09-12 2021_01_ARI_TEN 00-0032496               0       0          0       0                0
- 3 A.Ingold    LV      2021     1 2021-09-13 2021_01_BAL_LV  00-0035125              22       4          4       0                0
- 4 K.Smith     ATL     2021     1 2021-09-12 2021_01_PHI_ATL 00-0030968              18       3          3       0                0
- 5 P.Ricard    BAL     2021     1 2021-09-13 2021_01_BAL_LV  00-0033376              15       3          2       0                0
- 6 C.Ham       MIN     2021     1 2021-09-12 2021_01_MIN_CIN 00-0032918               9       2          2       0                0
- 7 M.Burton    KC      2021     1 2021-09-12 2021_01_CLE_KC  00-0031595               0       0          0       0                0
- 8 G.Nabers    LAC     2021     1 2021-09-12 2021_01_LAC_WAS 00-0035908               0       0          0       0                0
- 9 A.Janovich  CLE     2021     1 2021-09-12 2021_01_CLE_KC  00-0032956               0       1          0       0                0
-10 J.Cabinda   DET     2021     1 2021-09-12 2021_01_SF_DET  00-0034171               0       1          0       0                0
-# … with 5,271 more rows, and 29 more variables: Rec.EPA <dbl>, Rec.Airyards <dbl>, Rushing.Yards <dbl>, Rushes <dbl>,
+# A tibble: 5,138 × 43
+# Groups:   season, week, flex_position [36]
+   player_name  team  season  week game_date  game_id         player_id Receiving.Yards Targets Receptions Rec.TDs Receiver.Fumbles
+   <chr>        <chr>  <dbl> <int> <chr>      <chr>           <chr>               <dbl>   <dbl>      <dbl>   <dbl>            <dbl>
+ 1 A.Cooper     DAL     2021     1 2021-09-09 2021_01_DAL_TB  00-00315…             139      17         13       2                0
+ 2 T.Hill       KC      2021     1 2021-09-12 2021_01_CLE_KC  00-00330…             197      15         11       1                0
+ 3 A.Thielen    MIN     2021     1 2021-09-12 2021_01_MIN_CIN 00-00300…              92      10          9       2                0
+ 4 T.Hockenson  DET     2021     1 2021-09-12 2021_01_SF_DET  00-00352…              97      11          8       2                0
+ 5 D.Samuel     SF      2021     1 2021-09-12 2021_01_SF_DET  00-00357…             175      11          8       1                1
+ 6 R.Gronkowski TB      2021     1 2021-09-09 2021_01_DAL_TB  00-00276…              90       8          8       2                0
+ 7 C.McCaffrey  CAR     2021     1 2021-09-12 2021_01_NYJ_CAR 00-00332…              89       9          9       0                0
+ 8 C.Davis      NYJ     2021     1 2021-09-12 2021_01_NYJ_CAR 00-00338…              97       7          5       2                0
+ 9 D.Waller     LV      2021     1 2021-09-13 2021_01_BAL_LV  00-00316…             105      19         10       1                0
+10 D.Hopkins    ARI     2021     1 2021-09-12 2021_01_ARI_TEN 00-00305…              83       8          6       2                0
+# … with 5,128 more rows, and 31 more variables: Rec.EPA <dbl>, Rec.Airyards <dbl>, Rushing.Yards <dbl>, Rushes <dbl>,
 #   Rush.TDs <dbl>, Rusher.Fumbles <dbl>, Rushing.EPA <dbl>, Passing.Yards <dbl>, Total.Passes <dbl>, INTs <dbl>,
 #   Pass.TDs <dbl>, Pass.EPA <dbl>, sum.CPOE <dbl>, FF.PPR.Points.Pass.4 <dbl>, def_team <chr>, Total.Touches <dbl>,
 #   position <chr>, full_name <chr>, birth_date <date>, height <chr>, weight <chr>, headshot_url <chr>,
 #   flex_position <chr>, weekly_fantasy_rank_ppr_4 <int>, weekly_flex_rank_ppr_4 <int>, rep_lvl_pos_FF_points <dbl>,
-#   rep_lvl_flex_FF_points <dbl>, starter_points <dbl>, flex_starter_points <dbl>
+#   rep_lvl_flex_FF_points <dbl>, starter_points <dbl>, flex_starter_points <dbl>, pos_starter_boolean <dbl>,
+#   flex_starter_boolean <dbl>
 
 ```
 
+I'm happy with this data set, but our data set from part one is summarized to the player level, not the individual-week level. If we want to join the two, we'll need to do some further blending
