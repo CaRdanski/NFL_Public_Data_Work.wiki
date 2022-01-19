@@ -198,7 +198,7 @@ roster_skinny$team <- str_replace(roster_skinny$team,"STL","LA")
 
 
 ##future::plan("multisession")  ##Use this when loading more than 1 or 2 years
-seasons <- 2019
+seasons <- 2012:2021 ##While the league info is just a snapshot in time, we want historical data (grabbing the last 10 years here) for our players 
 pbp <- load_pbp(seasons)
 
 pbp_skinny <- pbp %>% ##There's 300+ fields in this table, so lets shave that down a bit
@@ -389,21 +389,21 @@ ff_player_weekly_data <- player_data_w_replacement_lvl2 %>%
                                        ifelse(FF.PPR.Points.Pass.4 > rep_lvl_flex_FF_points,1,0))
          )
 
-# A tibble: 5,138 × 43
-# Groups:   season, week, flex_position [36]
-   player_name  team  season  week game_date  game_id         player_id Receiving.Yards Targets Receptions Rec.TDs Receiver.Fumbles
-   <chr>        <chr>  <dbl> <int> <chr>      <chr>           <chr>               <dbl>   <dbl>      <dbl>   <dbl>            <dbl>
- 1 A.Cooper     DAL     2021     1 2021-09-09 2021_01_DAL_TB  00-00315…             139      17         13       2                0
- 2 T.Hill       KC      2021     1 2021-09-12 2021_01_CLE_KC  00-00330…             197      15         11       1                0
- 3 A.Thielen    MIN     2021     1 2021-09-12 2021_01_MIN_CIN 00-00300…              92      10          9       2                0
- 4 T.Hockenson  DET     2021     1 2021-09-12 2021_01_SF_DET  00-00352…              97      11          8       2                0
- 5 D.Samuel     SF      2021     1 2021-09-12 2021_01_SF_DET  00-00357…             175      11          8       1                1
- 6 R.Gronkowski TB      2021     1 2021-09-09 2021_01_DAL_TB  00-00276…              90       8          8       2                0
- 7 C.McCaffrey  CAR     2021     1 2021-09-12 2021_01_NYJ_CAR 00-00332…              89       9          9       0                0
- 8 C.Davis      NYJ     2021     1 2021-09-12 2021_01_NYJ_CAR 00-00338…              97       7          5       2                0
- 9 D.Waller     LV      2021     1 2021-09-13 2021_01_BAL_LV  00-00316…             105      19         10       1                0
-10 D.Hopkins    ARI     2021     1 2021-09-12 2021_01_ARI_TEN 00-00305…              83       8          6       2                0
-# … with 5,128 more rows, and 31 more variables: Rec.EPA <dbl>, Rec.Airyards <dbl>, Rushing.Yards <dbl>, Rushes <dbl>,
+# A tibble: 14,832 × 43
+# Groups:   season, week, flex_position [104]
+   player_name team  season  week game_date  game_id         player_id  Receiving.Yards Targets Receptions Rec.TDs Receiver.Fumbles
+   <chr>       <chr>  <dbl> <int> <chr>      <chr>           <chr>                <dbl>   <dbl>      <dbl>   <dbl>            <dbl>
+ 1 S.Watkins   KC      2019     1 2019-09-08 2019_01_KC_JAX  00-0031325             198      11          9       3                0
+ 2 C.McCaffrey CAR     2019     1 2019-09-08 2019_01_LA_CAR  00-0033280              81      11         10       0                0
+ 3 A.Ekeler    LAC     2019     1 2019-09-08 2019_01_IND_LAC 00-0033699              96       7          6       2                0
+ 4 D.Jackson   PHI     2019     1 2019-09-08 2019_01_WAS_PHI 00-0026189             154       9          8       2                0
+ 5 J.Ross III  CIN     2019     1 2019-09-08 2019_01_CIN_SEA 00-0033460             158      12          7       2                0
+ 6 D.Hopkins   HOU     2019     1 2019-09-09 2019_01_HOU_NO  00-0030564             111      13          8       2                0
+ 7 M.Brown     BAL     2019     1 2019-09-08 2019_01_BAL_MIA 00-0035662             147       5          4       2                0
+ 8 T.Hilton    IND     2019     1 2019-09-08 2019_01_IND_LAC 00-0029608              87       9          8       2                0
+ 9 E.Engram    NYG     2019     1 2019-09-08 2019_01_NYG_DAL 00-0033881             116      14         11       1                0
+10 D.Henry     TEN     2019     1 2019-09-08 2019_01_TEN_CLE 00-0032764              75       2          1       1                0
+# … with 14,822 more rows, and 31 more variables: Rec.EPA <dbl>, Rec.Airyards <dbl>, Rushing.Yards <dbl>, Rushes <dbl>,
 #   Rush.TDs <dbl>, Rusher.Fumbles <dbl>, Rushing.EPA <dbl>, Passing.Yards <dbl>, Total.Passes <dbl>, INTs <dbl>,
 #   Pass.TDs <dbl>, Pass.EPA <dbl>, sum.CPOE <dbl>, FF.PPR.Points.Pass.4 <dbl>, def_team <chr>, Total.Touches <dbl>,
 #   position <chr>, full_name <chr>, birth_date <date>, height <chr>, weight <chr>, headshot_url <chr>,
@@ -413,4 +413,4 @@ ff_player_weekly_data <- player_data_w_replacement_lvl2 %>%
 
 ```
 
-I'm happy with this data set, but our data set from part one is summarized to the player level, not the individual-week level. If we want to join the two, we'll need to do some further blending
+I'm happy with this data set, but our data set from part one is summarized to the player level, not the individual-week level. If we want to join the two, we'll need to do some further summarizing
