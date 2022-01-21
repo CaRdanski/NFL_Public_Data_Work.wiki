@@ -90,32 +90,35 @@ After successfully connecting to our league roster information, we can now use d
 
 ```
 player_values_csv <- dp_values("values-players.csv")
+
 player_ids <- dp_playerids() %>% 
-  select(mfl_id,fantasypros_id) 
+  select(mfl_id,fantasypros_id,gsis_id)
     ##Since we're looking at an MFL league, that's the main player ID that we care about. We also want
     ##fantasypros_id to connect it to fantasypros data as below
+    ##and gsis_id to connect it to the nflfastR data table later
 
 player_values <- player_values_csv %>% 
   left_join(player_ids, by = c("fp_id" = "fantasypros_id")) %>% 
-  select(mfl_id,ecr_2qb,ecr_pos,value_2qb)
+  select(mfl_id,gsis_id,ecr_2qb,ecr_pos,value_2qb)
 
 centaur_values <- centaur_rosters %>% 
   left_join(player_values, by = c("player_id"="mfl_id")) %>% 
   arrange(franchise_id,desc(value_2qb))
 
-A tibble: 332 × 13
-   franchise_id franchise_name player_id player_name     pos   team    age roster_status draft_year draft_round ecr_2qb
-   <chr>        <chr>          <chr>     <chr>           <chr> <chr> <dbl> <chr>         <chr>      <chr>         <dbl>
- 1 0001         Booze Hounds   13589     Allen, Josh     QB    BUF    25.6 ROSTER        2018       1               2.9
- 2 0001         Booze Hounds   13128     Cook, Dalvin    RB    MIN    26.4 ROSTER        2017       2              20  
- 3 0001         Booze Hounds   14833     Jeudy, Jerry    WR    DEN    22.7 ROSTER        2020       1              64.7
- 4 0001         Booze Hounds   15253     Etienne, Travis RB    JAC    22.9 ROSTER        2021       1              67.9
- 5 0001         Booze Hounds   14841     Claypool, Chase WR    PIT    23.5 ROSTER        2020       2              74.8
- 6 0001         Booze Hounds   14105     Brown, Marquise WR    BAL    24.6 ROSTER        2019       1              78.4
- 7 0001         Booze Hounds   13138     Hunt, Kareem    RB    CLE    26.4 ROSTER        2017       3              84.4
- 8 0001         Booze Hounds   13146     Conner, James   RB    ARI    26.7 ROSTER        2017       3             119  
- 9 0001         Booze Hounds   12611     Goff, Jared     QB    DET    27.2 ROSTER        2016       1             130  
-10 0001         Booze Hounds   15261     Hubbard, Chuba  RB    CAR    22.6 ROSTER        2021       4             142  
+# A tibble: 332 × 14
+   franchise_id franchise_name player_id player_name     pos   team    age roster_status draft_year draft_round gsis_id  
+   <chr>        <chr>          <chr>     <chr>           <chr> <chr> <dbl> <chr>         <chr>      <chr>       <chr>    
+ 1 0001         Booze Hounds   13589     Allen, Josh     QB    BUF    25.6 ROSTER        2018       1           00-00348…
+ 2 0001         Booze Hounds   13128     Cook, Dalvin    RB    MIN    26.4 ROSTER        2017       2           00-00338…
+ 3 0001         Booze Hounds   14833     Jeudy, Jerry    WR    DEN    22.7 ROSTER        2020       1           00-00364…
+ 4 0001         Booze Hounds   15253     Etienne, Travis RB    JAC    23   ROSTER        2021       1           00-00369…
+ 5 0001         Booze Hounds   14841     Claypool, Chase WR    PIT    23.5 ROSTER        2020       2           00-00363…
+ 6 0001         Booze Hounds   14105     Brown, Marquise WR    BAL    24.6 ROSTER        2019       1           00-00356…
+ 7 0001         Booze Hounds   13138     Hunt, Kareem    RB    CLE    26.4 ROSTER        2017       3           00-00339…
+ 8 0001         Booze Hounds   15331     Freiermuth, Pat TE    PIT    23.2 ROSTER        2021       2           00-00368…
+ 9 0001         Booze Hounds   13146     Conner, James   RB    ARI    26.7 ROSTER        2017       3           00-00335…
+10 0001         Booze Hounds   12611     Goff, Jared     QB    DET    27.2 ROSTER        2016       1           00-00331…
+# … with 322 more rows, and 3 more variables: ecr_2qb <dbl>, ecr_pos <dbl>, value_2qb <int>
 ```
 
 
@@ -413,4 +416,55 @@ ff_player_weekly_data <- player_data_w_replacement_lvl2 %>%
 
 ```
 
-I'm happy with this data set, but our data set from part one is summarized to the player level, not the individual-week level. If we want to join the two, we'll need to do some further summarizing
+I'm happy with this data set, but our data set from part one is summarized to the player level, not the individual-week level. If we want to join the two, we'll need to do some further summarizing. 
+
+I also took the liberty of paring down the fields to just a few interesting ones - you could certainly pull in all the sums, season averages, and weekly averages of all the metrics, but for this example, lets focus on a handful.
+
+```
+ff_player_data <- ff_player_season_data %>% 
+  group_by(player_id) %>% ##removing player_name because it causes some dups, e.g. 'Jos.Allen' vs 'J.Allen' even though they have the same id
+  select(-season) %>% 
+  summarise_if(is.numeric,list(sum = sum,szn_avg = mean),na.rm = TRUE)
+
+player_data_skinny <- full_join(ff_player_data,centaur_values, by = c("player_id"= "gsis_id")) %>% 
+  mutate(starter_percent = pos_starter_boolean_sum_sum/games_sum_sum
+         ,flex_starter_percent = flex_starter_boolean_sum_sum/games_sum_sum
+         ,years_in_league = as.numeric(format(Sys.Date(),format="%Y"))-as.numeric(draft_year)) %>% 
+  select(dynasty_franchise = franchise_name
+         ,franchise_id
+         ,player_name
+         ,pos
+         ,nfl_team = team
+         ,age
+         ,draft_year
+         ,years_in_league
+         ,draft_round
+         ,sf_dynasty_value = value_2qb
+         ,games_played = games_sum_sum ##defined as games with a pass, rush, or target
+         ,total_fantasy_points = FF.PPR.Points.Pass.4_sum_sum ##scoring settings of PPR and pass TD = 4 pts
+         ,starter_weeks = pos_starter_boolean_sum_sum
+         ,flex_starter_weeks = flex_starter_boolean_sum_sum
+         ,starter_percent
+         ,flex_starter_percent
+         ,total_starter_points = starter_points_sum_sum
+         ,total_flex_starter_points = flex_starter_points_sum_sum
+         ,total_touches = Total.Touches_sum_sum ##defined as a pass, rush, or target
+         ,avg_weekly_starter_points = starter_points_weekly_avg_szn_avg
+         ,avg_szn_touches = Total.Touches_sum_szn_avg) %>% 
+  arrange(desc(sf_dynasty_value))
+
+# A tibble: 6 × 21
+  dynasty_franchise         franchise_id player_name   pos   nfl_team   age draft_year years_in_league draft_round sf_dynasty_value games_played total_fantasy_po…
+  <chr>                     <chr>        <chr>         <chr> <chr>    <dbl> <chr>                <dbl> <chr>                  <int>        <dbl>             <dbl>
+1 The Hogs                  0009         Mahomes, Pat… QB    KCC       26.3 2017                     5 1                      10018           46             1017.
+2 Nathan Bennett            0005         Taylor, Jona… RB    IND       23   2020                     2 2                       9948           32              629.
+3 Booze Hounds              0001         Allen, Josh   QB    BUF       25.6 2018                     4 1                       9831           49             1068.
+4 Wisconsin Beers           0012         Murray, Kyler QB    ARI       24.4 2019                     3 1                       9098           46              980.
+5 Nathan Bennett            0005         Jefferson, J… WR    MIN       22.6 2020                     2 1                       8721           33              589 
+6 <font color='ffffff'>new… 0003         Chase, Ja'Ma… WR    CIN       21.9 2021                     1 1                       8680           17              306.
+# … with 9 more variables: starter_weeks <dbl>, flex_starter_weeks <dbl>, starter_percent <dbl>, flex_starter_percent <dbl>, total_starter_points <dbl>,
+#   total_flex_starter_points <dbl>, total_touches <dbl>, avg_weekly_starter_points <dbl>, avg_szn_touches <dbl>
+```
+
+
+
