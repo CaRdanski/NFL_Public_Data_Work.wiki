@@ -32,6 +32,8 @@ As shown in the vignette (for the mfl version) here _https://ffscrapr.ffverse.co
 library(ffscrapr)
 library(dplyr)
 library(tidyr)
+library(ggplot2) ##for cool charts later
+library(ggridges) ##other cool charts
 
 ##URL for My Personal Dynasty MFL league: https://www68.myfantasyleague.com/2021/home/24001#0
 
@@ -421,6 +423,12 @@ I'm happy with this data set, but our data set from part one is summarized to th
 I also took the liberty of paring down the fields to just a few interesting ones - you could certainly pull in all the sums, season averages, and weekly averages of all the metrics, but for this example, lets focus on a handful.
 
 ```
+ff_player_season_data <- ff_player_weekly_data %>% ##grouping at season first, for szn avgs, count of games, etc
+  mutate(games = 1) %>% 
+  group_by(player_name, player_id,season) %>% 
+  summarise_if(is.numeric,list(sum=sum,weekly_avg = mean),na.rm = TRUE) %>% 
+  select(-week_sum,-week_weekly_avg,-weekly_fantasy_rank_ppr_4_sum,-weekly_flex_rank_ppr_4_sum)
+
 ff_player_data <- ff_player_season_data %>% 
   group_by(player_id) %>% ##removing player_name because it causes some dups, e.g. 'Jos.Allen' vs 'J.Allen' even though they have the same id
   select(-season) %>% 
@@ -465,6 +473,15 @@ player_data_skinny <- full_join(ff_player_data,centaur_values, by = c("player_id
 # … with 9 more variables: starter_weeks <dbl>, flex_starter_weeks <dbl>, starter_percent <dbl>, flex_starter_percent <dbl>, total_starter_points <dbl>,
 #   total_flex_starter_points <dbl>, total_touches <dbl>, avg_weekly_starter_points <dbl>, avg_szn_touches <dbl>
 ```
+
+
+# Part 3: Visualize to tell the story
+
+(googles ggplot cheat sheet)
+
+### Exploratory Analysis
+
+### Takeaways and Ongoing Use 
 
 
 
